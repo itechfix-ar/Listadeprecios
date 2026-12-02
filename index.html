@@ -34,6 +34,11 @@
   .msg button{margin-top:14px;font-size:15px;padding:10px 18px;border:0;border-radius:10px;background:#000;color:#fff}
   .spin{width:28px;height:28px;border:3px solid #ddd;border-top-color:#000;border-radius:50%;margin:0 auto 12px;animation:g 0.8s linear infinite}
   @keyframes g{to{transform:rotate(360deg)}}
+  /* v1.7: ingreso del personal (caja) */
+  .personal{display:block;text-align:center;font-size:11px;color:#aaa;text-decoration:none;padding:0 16px 22px}
+  #caja{position:fixed;inset:0;z-index:50;background:#f2f2f2;display:none}
+  #caja iframe{width:100%;height:100%;border:0;display:block}
+  #caja .cargando{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#666;font-size:14px}
 </style>
 </head>
 <body>
@@ -63,6 +68,8 @@
   </div>
 </section>
 <footer id="pie">Todos los precios incluyen IVA. Sujetos a modificación sin previo aviso. Consultá stock en el local.</footer>
+<a class="personal" href="#caja" onclick="abrirCaja();return false;">🔒 Ingreso personal</a>
+<div id="caja"></div>
 
 <script>
 // Link de la web app de Google Apps Script (termina en /exec)
@@ -118,6 +125,38 @@ function cargar(){
 
 Q.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(pintar, 150); });
 cargar();
+
+// ---- v1.7: 🔒 Ingreso personal → caja (la pantalla la manda el script: no hace falta tocar GitHub para actualizarla) ----
+function abrirCaja(){
+  var c = document.getElementById("caja");
+  c.style.display = "block";
+  document.body.style.overflow = "hidden";
+  if (location.hash !== "#caja") history.pushState(null, "", location.pathname + location.search + "#caja");
+  c.innerHTML = '<div class="cargando"><div class="spin"></div>Abriendo la caja…</div>';
+  fetch(WEB_APP + "?vista=caja&t=" + Date.now(), {credentials: "omit", cache: "no-store"})
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){
+      if (d.error || !d.html) throw new Error(d.error || "sin pantalla");
+      var f = document.createElement("iframe");
+      f.setAttribute("title", "Caja");
+      f.srcdoc = d.html;
+      c.innerHTML = "";
+      c.appendChild(f);
+    })
+    .catch(function(err){
+      c.innerHTML = '<div class="cargando">No se pudo abrir la caja (' + e(err.message) + ').<br><br>' +
+        '<button onclick="abrirCaja()" style="font-size:15px;padding:10px 18px;border:0;border-radius:10px;background:#000;color:#fff">Reintentar</button><br>' +
+        '<button onclick="cerrarCaja()" style="margin-top:10px;font-size:14px;padding:8px 16px;border:1px solid #000;border-radius:10px;background:#fff">Volver a la lista</button></div>';
+    });
+}
+function cerrarCaja(){
+  var c = document.getElementById("caja");
+  c.style.display = "none"; c.innerHTML = "";
+  document.body.style.overflow = "";
+  if (location.hash === "#caja") history.replaceState(null, "", location.pathname + location.search);
+}
+window.addEventListener("popstate", function(){ if (location.hash !== "#caja" && document.getElementById("caja").style.display === "block") cerrarCaja(); });
+if (location.hash === "#caja") abrirCaja();
 </script>
 </body>
 </html>
